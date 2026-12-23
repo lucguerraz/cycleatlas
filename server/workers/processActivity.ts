@@ -300,7 +300,7 @@ const compute_passes = async (geojson: any): Promise<string[]> => {
     if (['AT', 'BE', 'CH', 'DE', 'FR', 'IT'].includes(countryISO)) {
       const GEOJSON_PASSES = JSON.parse(
         // @ts-ignore
-        Buffer.from(await assets.getItemRaw(`passes_${countryISO.toLowerCase()}.geojson`)).toString('utf8')
+        Buffer.from(await assets.getItemRaw(`passes_${countryISO.toLowerCase()}.geo.json`)).toString('utf8')
       )
       passes.push(...computePointIntersections(geojson, GEOJSON_PASSES))
     }
