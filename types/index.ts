@@ -38,7 +38,7 @@ export interface Stats {
   elapsed_time: number
   ridecount: number
   countries: Countries
-  passes: string[]
+  passes: ActivityPassesFeatureCollection
   sources: string[]
 }
 

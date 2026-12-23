@@ -88,6 +88,18 @@ const handleYearChange = () => {
           />
         </ul>
       </section>
+      <section v-if="(stats?.passes.features.length || 0) > 0" class="mt-2">
+        <h3 class="mb-1 text-2xl font-semibold">Passes crossed</h3>
+        <ul class="flex flex-col gap-3">
+          <PagesRidePassCard
+            v-for="pass in stats?.passes.features"
+            :id="pass.properties['@id']"
+            :name="pass.properties.name"
+            :ele="pass.properties.ele"
+            :countries="pass.properties.countries"
+          />
+        </ul>
+      </section>
       <PagesRideCreditCard>
         Activity data from
         {{

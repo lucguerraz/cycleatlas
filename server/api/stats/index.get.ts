@@ -1,6 +1,7 @@
 import { Activity } from '~~/types'
 import mergeDeep from '#server/utils/mergeDeep'
 import sortObjectKeys from '#server/utils/sortObjectKeys'
+import { augmentActivityPasses } from '#server/utils/augmentActivityPasses'
 
 export default defineEventHandler(async (event) => {
   const { user } = await requireUserSession(event)
@@ -24,6 +25,7 @@ export default defineEventHandler(async (event) => {
       moving_time: 1,
       elapsed_time: 1,
       countries: 1,
+      passes: 1,
       device_name: 1,
     })) as Activity[]
 
@@ -34,6 +36,9 @@ export default defineEventHandler(async (event) => {
     const ridecount = allActivities.length
 
     const countries = sortObjectKeys(allActivities.reduce((obj, activity) => mergeDeep(obj, activity.countries), {}))
+
+    const passes = allActivities.reduce((all, activity) => [...all, ...activity.passes], [] as string[])
+    const uniquePasses = augmentActivityPasses([...new Set(passes)])
 
     const sources = [
       ...new Set([
@@ -51,6 +56,7 @@ export default defineEventHandler(async (event) => {
       elapsed_time,
       ridecount,
       countries,
+      passes: uniquePasses,
       sources,
     }
   } catch (error) {
