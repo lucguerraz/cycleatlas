@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import type { Activity } from '~~/types'
+import type { ActivityAPI } from '~~/types'
 import type { LngLatBoundsLike } from 'maplibre-gl'
 import { useMap } from '@indoorequal/vue-maplibre-gl'
 import { bbox } from '@turf/turf'
@@ -11,7 +11,13 @@ const mapRef = useMap()
 
 const antsLayerRef = ref('')
 
-const { data: activities } = await useFetch<Activity[]>('/api/activities?fields=metadata,geodata')
+const hoveredPass = ref<{ coordinates: [number, number]; name: string } | null>(null)
+
+// Markers (icon-size interpolation) and their hover labels only appear from zoom 7
+const passesMinZoom = 7
+const passesHoverEnabled = () => (mapRef.map?.getZoom() ?? 0) >= passesMinZoom
+
+const { data: activities } = await useFetch<ActivityAPI[]>('/api/activities?fields=metadata,geodata')
 
 const center = { lon: 16.3355, lat: 46.7754 }
 const zoom = 4
@@ -64,7 +70,46 @@ const handleClick = async (e: any) => {
   await navigateTo('/ride/' + garminid)
 }
 
-const handleLoad = () => {
+const handlePassMousemove = (e: any) => {
+  if (!passesHoverEnabled()) return
+
+  const feature = e.features?.[0]
+  if (!feature) return
+
+  const [lng, lat] = feature.geometry.coordinates
+  const name = feature.properties?.name ?? ''
+
+  if (
+    hoveredPass.value &&
+    hoveredPass.value.name === name &&
+    hoveredPass.value.coordinates[0] === lng &&
+    hoveredPass.value.coordinates[1] === lat
+  )
+    return
+
+  hoveredPass.value = { coordinates: [lng, lat], name }
+}
+
+const handlePassMouseenter = () => {
+  if (!passesHoverEnabled()) return
+  if (mapRef.map) mapRef.map.getCanvas().style.cursor = 'pointer'
+}
+
+const handlePassMouseleave = () => {
+  hoveredPass.value = null
+  if (mapRef.map) mapRef.map.getCanvas().style.cursor = ''
+}
+
+const handleLoad = async () => {
+  const img = await mapRef.map?.loadImage('/mapassets/pass_marker_icon.png')
+  mapRef.map?.addImage('pass-marker-icon', img.data)
+
+  mapRef.map?.on('zoom', () => {
+    if (passesHoverEnabled()) return
+    hoveredPass.value = null
+    if (mapRef.map) mapRef.map.getCanvas().style.cursor = ''
+  })
+
   if (route.name === 'ride-id') {
     const garminid = route.path.split('/')[2]
     if (garminid) fitBoundsActivity(garminid)
@@ -123,16 +168,19 @@ const initAnts = (garminid: string) => {
     mapRef.map?.removeLayer(antsLayerRef.value)
   }
 
-  mapRef.map?.addLayer({
-    id: garminid + '_geojson_line_ants',
-    type: 'line',
-    source: garminid + '_geojson',
-    paint: {
-      'line-color': '#ffffff',
-      'line-width': 1,
-      'line-dasharray': dashArraySequence[0],
+  mapRef.map?.addLayer(
+    {
+      id: garminid + '_geojson_line_ants',
+      type: 'line',
+      source: garminid + '_geojson',
+      paint: {
+        'line-color': '#ffffff',
+        'line-width': 1,
+        'line-dasharray': dashArraySequence[0],
+      },
     },
-  })
+    garminid + '_passes_marker'
+  )
   requestAnimationFrame((frameTime) => animateAnts(frameTime, parseInt(garminid), dashArraySequence, 0))
   antsLayerRef.value = garminid + '_geojson_line_ants'
 }
@@ -247,5 +295,44 @@ const hideNonSelectedYearRides = (selectedYear: string) => {
         @click="handleClick"
       />
     </mgl-geo-json-source>
+
+    <mgl-geo-json-source
+      v-for="activity in activities"
+      :key="activity.garminid + '_passes'"
+      :source-id="activity.garminid + '_passes'"
+      :data="activity.passes"
+    >
+      <mgl-symbol-layer
+        :layer-id="activity.garminid + '_passes_marker'"
+        :layout="{
+          'icon-image': 'pass-marker-icon',
+          'icon-size': ['interpolate', ['linear'], ['zoom'], 6, 0, 7, 0.15, 24, 0.5],
+          'icon-allow-overlap': true,
+        }"
+        @mousemove="handlePassMousemove"
+        @mouseenter="handlePassMouseenter"
+        @mouseleave="handlePassMouseleave"
+      />
+    </mgl-geo-json-source>
+
+    <MglPopup
+      v-if="hoveredPass"
+      :coordinates="hoveredPass.coordinates"
+      :close-button="false"
+      :close-on-click="false"
+      anchor="bottom"
+      :offset="[0, -12]"
+      class-name="pass-hover-popup"
+    >
+      {{ hoveredPass.name }}
+    </MglPopup>
   </MglMap>
 </template>
+
+<style>
+.pass-hover-popup {
+  .maplibregl-popup-content {
+    padding: 0.5em 1em;
+  }
+}
+</style>
