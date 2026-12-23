@@ -83,6 +83,11 @@ export const ActivitySchema = defineMongooseModel<Activity>({
       type: Object,
       required: true,
     },
+    passes: {
+      type: [String],
+      required: true,
+      default: [] as string[],
+    },
   },
   options: {
     collection: 'garmin_activities',

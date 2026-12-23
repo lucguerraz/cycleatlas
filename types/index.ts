@@ -21,6 +21,7 @@ export interface Activity {
   average_heartrate: number
   geojson: ActivityFeatureCollection
   countries: Countries
+  passes: string[]
 }
 
 export interface Stats {
@@ -30,6 +31,7 @@ export interface Stats {
   elapsed_time: number
   ridecount: number
   countries: Countries
+  passes: string[]
   sources: string[]
 }
 
