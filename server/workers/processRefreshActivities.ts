@@ -7,6 +7,7 @@ import type { Activity, Athlete } from '~~/types'
 
 import { defineWorker } from '#processor'
 import queue from '#server/queues/processActivity'
+import queuePasses from '#server/queues/processActivityPasses'
 import { fetchGarmin } from '#server/utils/workers/garmin'
 import { AthleteSchema } from '#server/models/athlete.schema'
 import { ActivitySchema } from '#server/models/activity.schema'
@@ -35,8 +36,20 @@ export default defineWorker<ProcessRefreshActivitiesName, ProcessRefreshActiviti
         athlete = newAthlete
 
         for (const garminActivity of garminActivities) {
-          const existingActivity = await ActivitySchema.findOne({ garminid: garminActivity.activityId })
-          if (existingActivity) continue
+          const existingActivity = await ActivitySchema.findOne({ garminid: garminActivity.activityId }).lean()
+          if (existingActivity) {
+            if (!existingActivity.passes) {
+              const jobUUID = crypto.randomUUID()
+              await queuePasses.add(
+                'processActivityPasses',
+                { athleteId, activityGarminId: garminActivity.activityId, garminActivity },
+                {
+                  jobId: jobUUID,
+                }
+              )
+            }
+            continue
+          }
 
           const jobUUID = crypto.randomUUID()
           await AthleteSchema.updateOne({ _id: athlete._id }, { $push: { jobs: jobUUID } })

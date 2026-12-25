@@ -1,6 +1,6 @@
 import type { ObjectId } from 'mongoose'
 
-export interface Activity {
+export interface ActivityBase {
   _id: ObjectId
   garminid: number
   athlete: Athlete | ObjectId
@@ -23,6 +23,14 @@ export interface Activity {
   countries: Countries
 }
 
+export interface Activity extends ActivityBase {
+  passes: string[]
+}
+
+export interface ActivityAPI extends ActivityBase {
+  passes: ActivityPassesFeatureCollection
+}
+
 export interface Stats {
   distance: number
   elevation: number
@@ -30,6 +38,7 @@ export interface Stats {
   elapsed_time: number
   ridecount: number
   countries: Countries
+  passes: ActivityPassesFeatureCollection
   sources: string[]
 }
 
@@ -56,6 +65,17 @@ export type ActivityFeatureCollection = GeoJSON.FeatureCollection<
     cadence: number[]
     heartrate: number[]
     power: number[]
+  }
+>
+
+export type ActivityPassesFeatureCollection = GeoJSON.FeatureCollection<
+  GeoJSON.Point,
+  {
+    '@id': string
+    name: string
+    name_lang: string
+    ele: number
+    countries: string[]
   }
 >
 

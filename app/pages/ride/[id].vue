@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import type { Activity } from '~~/types'
+import type { ActivityAPI } from '~~/types'
 import { LucideRoute, LucideMountain, LucideTimer, LucideGauge, LucideZap, LucideHeart } from '@lucide/vue'
 
 definePageMeta({
@@ -13,7 +13,7 @@ const {
   data: activity,
   pending,
   error,
-} = await useFetch<Activity>(`/api/activities/${id.value}?fields=metadata,teritorydata`)
+} = await useFetch<ActivityAPI>(`/api/activities/${id.value}?fields=metadata,teritorydata`)
 </script>
 
 <template>
@@ -119,6 +119,18 @@ const {
             :country="country"
             :countrycode="countrycode"
             :totaldistance="activity?.distance"
+          />
+        </ul>
+      </section>
+      <section v-if="(activity?.passes.features.length || 0) > 0" class="mt-2">
+        <h3 class="mb-1 text-2xl font-semibold">Passes crossed</h3>
+        <ul class="flex flex-col gap-3">
+          <PagesRidePassCard
+            v-for="pass in activity?.passes.features"
+            :id="pass.properties['@id']"
+            :name="pass.properties.name"
+            :ele="pass.properties.ele"
+            :countries="pass.properties.countries"
           />
         </ul>
       </section>

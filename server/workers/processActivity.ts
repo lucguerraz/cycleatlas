@@ -99,11 +99,12 @@ export default defineWorker<ProcessActivityName, ProcessActivityData, ProcessAct
       const { geojson, newAthlete: newAthlete } = await build_geojson(garminActivity, athlete)
       athlete = newAthlete
 
-      const countries = await compute_regions(geojson)
+      const [countries, passes] = await Promise.all([compute_regions(geojson), compute_passes(geojson)])
 
       const dbGeoData = {
         geojson: geojson,
         countries: countries,
+        passes: passes,
       }
 
       await ActivitySchema.updateOne({ garminid: garminActivity.activityId }, dbGeoData)
@@ -282,4 +283,42 @@ const computeIntersections = (trackGeoJson: any, mapGeoJson: any) => {
   }
 
   return returnVal
+}
+
+const compute_passes = async (geojson: any): Promise<string[]> => {
+  const passes = []
+  const assets = useStorage('assets/server/geofiles')
+  // @ts-ignore
+  const GEOJSON_COUNTRIES = JSON.parse(Buffer.from(await assets.getItemRaw('countries.geojson')).toString('utf8'))
+
+  const countries = computeIntersections(geojson, GEOJSON_COUNTRIES) as Countries
+
+  for (const countryISO in countries) {
+    const country = countries[countryISO]
+    if (!country) continue
+
+    if (['AT', 'BE', 'CH', 'DE', 'FR', 'IT'].includes(countryISO)) {
+      const GEOJSON_PASSES = JSON.parse(
+        // @ts-ignore
+        Buffer.from(await assets.getItemRaw(`passes_${countryISO.toLowerCase()}.geo.json`)).toString('utf8')
+      )
+      passes.push(...computePointIntersections(geojson, GEOJSON_PASSES))
+    }
+  }
+
+  return [...new Set(passes)]
+}
+
+const computePointIntersections = (trackGeoJson: any, mapGeoJson: any): string[] => {
+  const crossed_paesse = []
+
+  const tolerance = 10 // metres
+  const options = { units: 'meters' } as const
+
+  for (const pt of mapGeoJson.features) {
+    const dist = turf.pointToLineDistance(pt, trackGeoJson.features[0], options)
+    if (dist <= tolerance) crossed_paesse.push(pt.id)
+  }
+
+  return crossed_paesse
 }
